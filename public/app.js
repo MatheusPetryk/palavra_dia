@@ -1,6 +1,6 @@
 const $ = s => document.querySelector(s);
 const RANK = { absent: 1, present: 2, correct: 3 };
-let S = null, cur = '', busy = false;
+let S = null, cur = '', busy = false, statsTimer = null;
 const keys = {};
 
 async function api(path, opt) {
@@ -69,6 +69,19 @@ async function submit() {
     shake(row); toast(e.message);
   } finally { busy = false; }
 }
+function updateStatsCountdown(node) {
+  const now = Date.now();
+  const brasiliaNow = new Date(now - 3 * 60 * 60 * 1000);
+  const nextMidnight = Date.UTC(brasiliaNow.getUTCFullYear(), brasiliaNow.getUTCMonth(), brasiliaNow.getUTCDate() + 1, 3);
+  const seconds = Math.max(0, Math.ceil((nextMidnight - now) / 1000));
+  const hours = String(Math.floor(seconds / 3600)).padStart(2, '0');
+  const minutes = String(Math.floor(seconds % 3600 / 60)).padStart(2, '0');
+  const remainingSeconds = String(seconds % 60).padStart(2, '0');
+  node.textContent = `Próxima palavra em ${hours}:${minutes}:${remainingSeconds}`;
+}
+function stopStatsCountdown() {
+  if (statsTimer !== null) { clearInterval(statsTimer); statsTimer = null; }
+}
 function showStats() {
   const d = $('#stats'), s = S.stats; d.replaceChildren();
   d.append(el('h2', '', 'Estatísticas'));
@@ -77,9 +90,15 @@ function showStats() {
   d.append(n, el('h3', '', 'Vitórias por número de tentativas'));
   const max = Math.max(1, ...s.dist);
   s.dist.forEach((v, i) => { const b = el('div', 'bar'); const f = el('i', '', v); f.style.width = Math.max(8, v / max * 85) + '%'; b.append(el('span', '', i + 1), f); d.append(b); });
+  const countdown = el('p');
+  d.append(countdown);
   const c = el('button', 'sm', 'Fechar'); c.addEventListener('click', () => d.close()); d.append(c);
   if (!d.open) d.showModal();
+  stopStatsCountdown();
+  updateStatsCountdown(countdown);
+  statsTimer = setInterval(() => updateStatsCountdown(countdown), 1000);
 }
+$('#stats').addEventListener('close', stopStatsCountdown);
 function showUser() {
   const w = $('#who'); w.replaceChildren();
   const img = el('img'); img.src = S.user.avatar; img.alt = ''; img.width = 28; img.height = 28;

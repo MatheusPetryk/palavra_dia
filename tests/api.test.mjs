@@ -6,18 +6,19 @@ import { DatabaseSync } from 'node:sqlite';
 import { sha, dailyWord } from '../functions/lib/util.js';
 import { onRequestPost as guess } from '../functions/api/guess.js';
 import { onRequestGet as state } from '../functions/api/state.js';
-import { onRequestGet as login } from '../functions/api/auth/login.js';
+import { onRequestGet as login } from '../functions/api/auth/discord.js';
 
 function d1(db) {
   return {
     prepare(sql) {
       const st = db.prepare(sql);
-      return { bind: (...a) => ({
+      const stmt = (...a) => ({
         first: async () => st.get(...a) ?? null,
         all: async () => ({ results: st.all(...a) }),
         run: async () => { st.run(...a); return {}; },
         _run: () => st.run(...a)
-      }) };
+      });
+      return { bind: stmt, ...stmt() };
     },
     async batch(list) {
       db.exec('BEGIN');
@@ -71,8 +72,21 @@ test('recarregar a página mantém as tentativas e não vaza a resposta', async 
   assert.ok(!txt.includes(answer));
 });
 test('login redireciona ao Discord com state em cookie', async () => {
-  const r = await login({ env: { DISCORD_CLIENT_ID: '123' }, request: new Request(O + '/api/auth/login') });
+  const r = await login({ env: { DISCORD_CLIENT_ID: '123' }, request: new Request(O + '/api/auth/discord') });
   assert.equal(r.status, 302);
   assert.match(r.headers.get('location'), /discord\.com\/oauth2\/authorize\?.*client_id=123/);
   assert.match(r.headers.get('set-cookie'), /__Host-oauth=\w+.*HttpOnly/);
+});
+
+test('status mostra D1 e OAuth configurados', async () => {
+  const { onRequest } = await import('../functions/api/status.js');
+  const env = { ...(await setup()), DISCORD_CLIENT_ID: '1' };
+  const r = await onRequest({ env, request: new Request(O + '/api/status', { headers: { cookie: '__Host-session=tok' } }) });
+  const d = await r.json();
+  assert.deepEqual([d.ok, d.d1Connected, d.discordOAuthConfigured, d.sessionUser.id], [true, true, true, '1']);
+});
+test('callback fica na rota oficial e recusa state inválido', async () => {
+  const { onRequestGet } = await import('../functions/api/auth/discord/callback.js');
+  const r = await onRequestGet({ env: {}, request: new Request(O + '/api/auth/discord/callback?code=x&state=y') });
+  assert.equal(r.status, 400);
 });

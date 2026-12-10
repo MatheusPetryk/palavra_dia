@@ -1,4 +1,4 @@
-import { rand, sha, cookie } from '../../lib/util.js';
+import { rand, sha, cookie } from '../../../lib/util.js';
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const code = url.searchParams.get('code'), state = url.searchParams.get('state');
@@ -7,7 +7,7 @@ export async function onRequestGet({ request, env }) {
     method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       client_id: env.DISCORD_CLIENT_ID, client_secret: env.DISCORD_CLIENT_SECRET,
-      grant_type: 'authorization_code', code, redirect_uri: url.origin + '/api/auth/callback'
+      grant_type: 'authorization_code', code, redirect_uri: url.origin + '/api/auth/discord/callback'
     })
   });
   if (!tk.ok) return new Response('Falha ao trocar o código com o Discord.', { status: 502 });
